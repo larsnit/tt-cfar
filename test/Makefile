@@ -6,7 +6,10 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = cfar_window.v cfar_combine.v cfar_threshold.v project.v
+
+# Repo root on PYTHONPATH so cocotb can import model.cfar_model
+export PYTHONPATH := $(PWD)/..
 
 ifneq ($(GATES),yes)
 
