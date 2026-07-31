@@ -27,6 +27,14 @@ def _warmup(m, sample=100, n=30):
         _step(m, sample, sop=(i == 0))
 
 
+def test_valid_stays_low_without_sop():
+    """After reset, no sop → valid never asserts (armed stays clear)."""
+    m = CfarModel()
+    for i in range(40):
+        out = _step(m, 100, sop=0)
+        assert out["valid"] == 0, f"valid rose at cycle {i} without sop"
+
+
 def test_valid_trace_after_sop():
     """Ignore det. Warm up, then sop at cycle 0 of the measured trace."""
     m = CfarModel()

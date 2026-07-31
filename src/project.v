@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Lars Nitschke
  * SPDX-License-Identifier: Apache-2.0
  *
- * Tiny Tapeout top: pin map, warm-up counter, config latch, output regs.
+ * Tiny Tapeout top: pin map, armed warm-up counter, config latch, output regs.
  * Datapath (window / combine / threshold) is combinatorial between the
  * window flops and these output registers → fixed latency of 12 cycles.
  */
@@ -40,7 +40,8 @@ module tt_um_larsnit_cfar (
   reg [2:0] mode_latched;
   reg [2:0] alpha_sel_latched;
 
-  // ---- Warm-up counter: saturates at 21 (must not wrap) ----
+  // ---- Warm-up: sticky armed + saturating counter (must not wrap) ----
+  reg       armed;
   reg [4:0] count;
 
   // ---- Output registers (pins show previous cycle's combo result) ----
@@ -53,6 +54,7 @@ module tt_um_larsnit_cfar (
     if (!rst_n) begin
       mode_latched      <= 3'b000;
       alpha_sel_latched <= 3'b000;
+      armed             <= 1'b0;
       count             <= 5'd0;
       det_r             <= 1'b0;
       valid_r           <= 1'b0;
@@ -65,10 +67,14 @@ module tt_um_larsnit_cfar (
         alpha_sel_latched <= alpha_sel;
       end
 
-      // Counter priority: sop → 1, else saturate toward 21
+      // Sticky armed: set on first sop, cleared only by reset
+      if (sop)
+        armed <= 1'b1;
+
+      // Counter: sop → 1; else count only while armed, saturate at 21
       if (sop)
         count <= 5'd1;
-      else if (count != 5'd21)
+      else if (armed && count != 5'd21)
         count <= count + 5'd1;
 
       // Output register stage

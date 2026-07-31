@@ -27,6 +27,7 @@ class CfarModel:
         self.S_A = 0
         self.S_B = 0
         self.count = 0
+        self.armed = False
         self.mode_latched = MODE_CA
         self.alpha_sel_latched = 0
         self.out = {
@@ -92,11 +93,12 @@ class CfarModel:
 
         if sop:
             self.count = 1
+            self.armed = True
             self.mode_latched = mode
             self.alpha_sel_latched = alpha_sel
-        elif self.count != 21:
+        elif self.armed and self.count != 21:
             self.count += 1
-        # else: saturate at 21
+        # else: unarmed (stay 0) or saturate at 21
 
         # 5. Invariant + width checks (early warning if taps/order are wrong)
         if self.check_invariant:
