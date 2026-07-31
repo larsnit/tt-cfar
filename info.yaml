@@ -5,7 +5,7 @@ project:
   discord:      ""
   description:  "A constant false alarm rate detector for pulse radar, processing one 8-bit magnitude sample per clock and emitting one detection decision per range cell, with cell-averaging, greatest-of and smallest-of variants selectable at runtime."
   language:     "Verilog"
-  clock_hz:     300000000
+  clock_hz:     50000000
 
   # Two tiles reserved for ~205 flip-flops + combo
   tiles: "1x2"
