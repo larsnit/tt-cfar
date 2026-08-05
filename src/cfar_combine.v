@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Mode mux → V, half_sel (combinational).
- * V is always a nominal 16-cell sum: GO/SO/SIDE double the selected half.
+ * GO/SO/SIDE *double* the selected half (not zero-extend) so V is always a
+ * nominal 16-cell sum — one α table serves all five modes.
  */
 
 `default_nettype none
@@ -13,11 +14,11 @@ module cfar_combine (
     input  wire [10:0] S_B,
     input  wire [2:0]  mode,
     output wire [11:0] V,
-    output wire        half_sel
+    output wire        half_sel  // diagnostic only; nothing downstream reads it
 );
 
 
-  // requires reg for procedural assigns (cannot assign to a wire inside always).
+  // Procedural case needs regs (wire cannot be assigned inside always).
   reg [11:0] V_reg;       // 12 bits: max CA sum 2×2040 = 4080
   reg        half_sel_reg;
 
@@ -27,11 +28,11 @@ module cfar_combine (
         V_reg        = {1'b0, S_A} + {1'b0, S_B};
         half_sel_reg = 1'b0;
       end
-      3'b001: begin  // GO: 2 × max; half_sel = 1 if B chosen (tie → 0)
+      3'b001: begin  // GO: 2×max; tie S_A==S_B → same V, half_sel=0
         V_reg        = {(S_A > S_B) ? S_A : S_B, 1'b0};
         half_sel_reg = (S_B > S_A);
       end
-      3'b010: begin  // SO: 2 × min; half_sel = 1 if B chosen (tie → 0)
+      3'b010: begin  // SO: 2×min; tie → half_sel=0
         V_reg        = {(S_A < S_B) ? S_A : S_B, 1'b0};
         half_sel_reg = (S_B < S_A);
       end
@@ -43,7 +44,7 @@ module cfar_combine (
         V_reg        = {S_B, 1'b0};
         half_sel_reg = 1'b1;
       end
-      default: begin  // 101–111 behave as CA (explicit default avoids a latch)
+      default: begin  // reserved 3'b101–111 as CA; without default → inferred latch
         V_reg        = {1'b0, S_A} + {1'b0, S_B};
         half_sel_reg = 1'b0;
       end

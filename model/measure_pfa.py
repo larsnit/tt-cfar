@@ -4,8 +4,8 @@ Phase 1.7 — empirical P_fa of the golden model.
 Run:
     python -m model.measure_pfa
 
-Records the quantised rate at alpha_sel=000, μ=12, CA. That measured value
-(not the α-table 9.7e-5) is T3's pass centre in Phase 3.
+Frozen centre for T3 (seed=0, 1e7 samples, CA, alpha_sel=000, μ=12):
+not the α-table 9.7e-5 — the gap is 8-bit quantisation bias.
 """
 
 from __future__ import annotations
@@ -20,9 +20,10 @@ from model.stimulus import exponential_noise
 # Neighbourhood expected from quantisation analysis (~1.6× the table 9.7e-5)
 EXPECTED_PFA_NEIGHBOURHOOD = 1.5e-4
 
-# Frozen Phase 1.7 result (seed=0, 1e7 samples) — T3 pass centre
-MEASURED_PFA = 1.548003e-4
-MEASURED_PFA_CI95 = (1.470888e-4, 1.625119e-4)
+# Frozen Phase 1.7 result — T3 centres here, NOT on table 9.7e-5.
+# seed=0, 1e7 samples, CA, alpha_sel=000, μ=12.
+MEASURED_PFA = 1.548003e-4          # ≈ 1.548e-4
+MEASURED_PFA_CI95 = (1.470888e-4, 1.625119e-4)  # ≈ (1.471e-4, 1.625e-4)
 
 
 def measure_pfa(
@@ -33,7 +34,8 @@ def measure_pfa(
     seed: int = 0,
 ) -> dict:
     """
-    Stream exponential noise through the model; count det among valid cells.
+    Stream exponential (square-law power) noise through the model; count det
+    among valid cells. check_invariant off — otherwise 1e7 asserts dominate.
 
     Returns rate, alarm count, valid count, and a normal-approx 95% CI
     (Poisson: ±1.96·√k / n_valid).
@@ -82,4 +84,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-                                                

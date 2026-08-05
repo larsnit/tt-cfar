@@ -1,3 +1,10 @@
+"""
+Stimulus generators for CFAR Monte Carlo and constructed scenarios (T3–T5).
+
+Noise is square-law POWER: Exponential(μ), then floor+clip to 8-bit.
+Do NOT use Rayleigh amplitudes — that fails silently green (~e⁻¹²², zero alarms).
+"""
+
 import numpy as np
 
 
@@ -14,7 +21,9 @@ def exponential_noise(n, mu=12.0, rng=None) -> np.ndarray:
     """
     Square-law (power) noise: Exponential(scale=mu), then floor, then clip to 255.
 
-    E[floor(X)] ≈ mu - 0.5, so at mu=12 the sample mean sits near 11.5.
+    μ=12 is the knee: below, quantisation penalty dominates; above, windows hit
+    the 8-bit ceiling (T>255). E[floor(X)] ≈ μ−0.5 → sample mean near 11.5.
+    Feeds T3 / measure_pfa and the noise floor under T4/T5 helpers.
     """
     x = _rng(rng).exponential(scale=mu, size=n)
     return _quantize(x)
@@ -23,7 +32,7 @@ def exponential_noise(n, mu=12.0, rng=None) -> np.ndarray:
 def clutter_edge(n_low, n_high, mu_low, mu_high, rng=None) -> np.ndarray:
     """
     Step change in noise power: n_low samples at mu_low, then n_high at mu_high.
-    Same floor+clip as exponential_noise. For T4 (CA false-alarm burst vs GO).
+    Same floor+clip as exponential_noise. Feeds T4 (CA vs GO at the boundary).
     """
     rng = _rng(rng)
     left = exponential_noise(n_low, mu=mu_low, rng=rng)
@@ -36,7 +45,8 @@ def two_targets(n, mu, pos1, amplitude1, amplitude2, gap=3, rng=None) -> np.ndar
     Noise floor + target at pos1 with amplitude1,
     second target at pos1 + gap with amplitude2.
 
-    Amplitudes are added on top of the noise and clipped to 255 (no uint8 wrap).
+    Amplitudes add on top of the noise and clip to 255 (no uint8 wrap).
+    Feeds T5-style masking scenarios (CA masks the weaker; SO recovers it).
     """
     pos2 = pos1 + gap
     if not (0 <= pos1 < n and 0 <= pos2 < n):

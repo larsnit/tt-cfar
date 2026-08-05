@@ -118,51 +118,41 @@ strength cells throughout.
 The intended application is a 10 MSa/s radar with 10 MHz bandwidth, giving 15 m range
 resolution. That is a property of the radar, not of the silicon.
 
-**Measured false-alarm rate**, from the golden model over 10⁷ samples at
-`alpha_sel = 000` (α = 12.5), μ = 12, cell-averaging mode:
+Measured false-alarm rate and the 8-bit quantisation discussion are on the
+[datasheet](docs/info.md). Frozen constants live in `model/measure_pfa.py`
+(`MEASURED_PFA`, `MEASURED_PFA_CI95`).
 
-| | |
-|---|---|
-| Alarms | 1548 in 9,999,978 valid cells |
-| Measured P_fa | 1.548 × 10⁻⁴ |
-| 95% Poisson interval | [1.471, 1.625] × 10⁻⁴ |
-| Unquantised table value | 9.7 × 10⁻⁵ |
+## Tests
 
-The measurement runs about 1.6× above the analytic value, and that gap is expected
-rather than a defect. Flooring to 8-bit integers pulls the estimated mean down by
-about half a count, which lowers the threshold by `0.5α`; flooring the cell under test
-pushes back by about half a count on average. The net effect is
-`P_fa ≈ exp(−α)·exp((0.5α − 0.5)/μ)`, which predicts 1.566 × 10⁻⁴ — within 1.2% of the
-measured value, from an independent derivation.
+Bit-exact Python golden model in lockstep with the DUT (all four pins every cycle,
+including warm-up). Methodology and measured P_fa live on the
+[datasheet](docs/info.md); frozen numbers come from `model/measure_pfa.py`.
 
-## Verification
+| Test | ID | Property | Breaks if |
+|---|---|---|---|
+| `test_t1_reset_and_sop_cold` | T1 | no valid before 21 samples | armed gate removed |
+| `test_t1_sop_overhang_warm` | T1 | valid high at sop cycles 0,1 | counter loads 0 |
+| `test_t2_random_stream` | T2 | bit-exact vs golden, 8×8 combos | any datapath bug |
+| `test_t3_empirical_pfa` | T3 | measured P_fa in CI | alpha table wrong |
+| `test_t4_clutter_edge` | T4 | GO `half_sel` flips at edge | GO/SO swapped |
+| `test_t5_two_targets` | T5 | SO recovers masked target | GO/SO swapped |
+| `test_t6_saturation` | T6 | no overflow at all-0xFF | width one bit short |
+| `test_t7_equality_boundary` | T7 | equality is not a detection | `>` becomes `>=` |
+| `test_t8_single_sided_alpha` | T8 | N=8 column rate for SIDE_A | doubling missing |
+| `test_t9_extended_target` | T9 | CA self-masks; SO catches edges | (supplementary) |
 
-A bit-exact Python golden model is written first and is the specification's executable
-form: same latency, same warm-up, same tie-breaks, same mode semantics. The cocotb
-testbench drives the model in lockstep with the DUT and compares all four outputs
-every cycle, including during warm-up.
+```bash
+make -C test                                    # full suite
+make -C test COCOTB_TESTCASE=test_t1_reset_and_sop_cold
+make -C test && ! grep failure test/results.xml # make exits 0 on failure
 
-| Test | Purpose |
-|---|---|
-| T1 | reset and `sop` transient; no zero-contamination burst |
-| T2 | random-stream equivalence against the golden model |
-| T3 | empirical false-alarm rate on exponential noise |
-| T4 | clutter edge: CA bursts, GO suppresses, `half_sel` flips |
-| T5 | two targets 3 cells apart: CA masks the weaker, SO recovers it |
-| T6 | saturation, no overflow in the 19-bit path |
-| T7 | exact-equality boundary must not detect |
-| T8 | single-sided modes against the N=8 α column |
+CFAR_PFA_N=10000000 make -C test COCOTB_TESTCASE=test_t3_empirical_pfa
+```
 
-T4 and T5 carry the most weight. Random noise exercises the arithmetic but never
-distinguishes the three variants — in homogeneous noise they behave almost
-identically. Only constructed clutter edges and interfering targets reveal whether
-greatest-of and smallest-of are wired correctly.
-
-Low false-alarm codes are verified bit-exactly against the model rather than measured.
-This is a hard limit of 8-bit inputs, not a shortcut: the threshold must be a number
-the cell under test can exceed, so `μ < 255/α`. At α = 60 that caps μ at 4.25, where
-the noise occupies about five distinct integer values and the quantisation penalty is
-three orders of magnitude. No amount of simulation fixes it.
+**CI policy.** T2 is 64 × 10⁴ cycles (modes 0–7 × eight α codes, including reserved
+as CA). T3 defaults to a 10⁵ probe with a decade band; the tight 10⁷ gate is opt-in
+via `CFAR_PFA_N`. T8 is ~2 × 10⁶ cycles (~80 s). T4 and T5 carry the most weight for
+GO/SO wiring — homogeneous noise does not distinguish the variants.
 
 ## Scope
 
@@ -208,7 +198,7 @@ against a Gaussian model will not hold in the field.
 └── test/
     ├── Makefile              # cocotb + Icarus Verilog
     ├── tb.v
-    └── test.py               # T1–T8
+    └── test.py               # T1–T9
 ```
 
 ## Running the tests
@@ -219,17 +209,17 @@ source .venv/bin/activate
 pip install -r test/requirements.txt numpy
 
 pytest model/                 # golden model, no simulator
-make -C test                  # cocotb testbench, needs iverilog
-python -m model.measure_pfa   # re-run the false-alarm measurement
+make -C test                  # cocotb suite (see Tests above)
+python -m model.measure_pfa   # re-run the frozen false-alarm measurement
 ```
 
 Toolchain: Python 3.11, cocotb 2.0.1, pytest 8.4.2, Icarus Verilog 12/13.
 
 ## Status
 
-Specification, golden model and RTL complete. Hardening passes with timing closed and
-all prechecks green. The cocotb test suite is in progress. Shuttle deadline is
-21 September 2026; silicon is expected in 2027.
+Specification, golden model, RTL and Phase 3 cocotb suite complete. Hardening passes
+with timing closed and all prechecks green. Shuttle deadline is 21 September 2026;
+silicon is expected in 2027.
 
 ## License
 

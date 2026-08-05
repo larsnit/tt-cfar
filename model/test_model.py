@@ -36,7 +36,10 @@ def test_valid_stays_low_without_sop():
 
 
 def test_valid_trace_after_sop():
-    """Ignore det. Warm up, then sop at cycle 0 of the measured trace."""
+    """
+    Warm-up / valid after sop. Ignores det — combining with the latency test
+    looks self-contradictory (valid is low for most of a walking-impulse trace).
+    """
     m = CfarModel()
     _warmup(m)
 
@@ -52,7 +55,10 @@ def test_valid_trace_after_sop():
 
 
 def test_latency_impulse_at_k_plus_12():
-    """Ignore valid. One impulse at cycle k → det on the pins at k+12."""
+    """
+    Latency = 12. Ignores valid entirely — in this scenario valid is 0 through
+    the interesting region, so gating on it would never fire.
+    """
     m = CfarModel()
     k = 5
     dets = []
@@ -61,9 +67,9 @@ def test_latency_impulse_at_k_plus_12():
         out = _step(m, sample, sop=(i == 0))
         dets.append(out["det"])
 
-    assert dets[k + 12] == 1
-    assert dets[k + 11] == 0
-    assert dets[k + 13] == 0
+    assert dets[k + 12] == 1, f"expected det at cycle {k + 12}"
+    assert dets[k + 11] == 0, f"no det at cycle {k + 11}"
+    assert dets[k + 13] == 0, f"no det at cycle {k + 13}"
 
 
 def test_constant_stream_v_is_1600_ca_go_so():
@@ -81,6 +87,7 @@ def test_constant_stream_v_is_1600_ca_go_so():
 
 
 def test_saturation_all_ff():
+    """All 0xFF → V = 4080; K·V at K=120 stays under 2^19."""
     m = CfarModel()
     outs = []
     for i in range(40):
@@ -231,6 +238,7 @@ def test_clutter_edge_step():
 
 
 def test_two_targets_gap_and_amplitudes():
+    """two_targets places strong/weak cells gap apart without uint8 wrap."""
     from model.stimulus import two_targets
 
     n, pos1, gap = 64, 20, 3
