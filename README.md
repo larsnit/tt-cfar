@@ -1,4 +1,6 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
+[![gds](https://github.com/larsnit/tt-cfar/actions/workflows/gds.yaml/badge.svg)](https://github.com/larsnit/tt-cfar/actions/workflows/gds.yaml)
+[![docs](https://github.com/larsnit/tt-cfar/actions/workflows/docs.yaml/badge.svg)](https://github.com/larsnit/tt-cfar/actions/workflows/docs.yaml)
+[![test](https://github.com/larsnit/tt-cfar/actions/workflows/test.yaml/badge.svg)](https://github.com/larsnit/tt-cfar/actions/workflows/test.yaml)
 
 # CFAR Radar Detector — Tiny Tapeout IHP 26b
 
@@ -118,9 +120,10 @@ strength cells throughout.
 The intended application is a 10 MSa/s radar with 10 MHz bandwidth, giving 15 m range
 resolution. That is a property of the radar, not of the silicon.
 
-Measured false-alarm rate and the 8-bit quantisation discussion are on the
-[datasheet](docs/info.md). Frozen constants live in `model/measure_pfa.py`
-(`MEASURED_PFA`, `MEASURED_PFA_CI95`).
+**Measured false-alarm rate** at `alpha_sel=000`, mode CA, μ=12, 10⁷ samples:
+1.55 × 10⁻⁴, 95% CI [1.47 × 10⁻⁴, 1.63 × 10⁻⁴]. Source of truth:
+`model/measure_pfa.py` (`MEASURED_PFA`, `MEASURED_PFA_CI95`). Methodology and the
+8-bit quantisation discussion are on the [datasheet](docs/info.md).
 
 ## Tests
 
@@ -176,12 +179,15 @@ extraction is expected to cluster these.
 
 **Clutter statistics.** The α table assumes exponentially distributed noise. Real sea
 and ground clutter have heavier tails (Weibull, K-distributed), so a rate tuned
-against a Gaussian model will not hold in the field.
+against an exponential model will not hold in the field.
 
 ## Repository layout
 
 ```
+├── README.md                 # this file
 ├── info.yaml                 # Tiny Tapeout metadata, 1x2 tiles
+├── conftest.py               # empty; anchors pytest rootdir
+├── .github/workflows/        # gds, docs, test, fpga
 ├── docs/
 │   ├── info.md               # datasheet page
 │   └── spec.md               # design specification
@@ -197,6 +203,7 @@ against a Gaussian model will not hold in the field.
 │   └── test_model.py         # model tests, no simulator needed
 └── test/
     ├── Makefile              # cocotb + Icarus Verilog
+    ├── requirements.txt      # pinned cocotb, pytest, numpy
     ├── tb.v
     └── test.py               # T1–T9
 ```
@@ -206,20 +213,23 @@ against a Gaussian model will not hold in the field.
 ```bash
 python3.11 -m venv .venv --prompt cfar
 source .venv/bin/activate
-pip install -r test/requirements.txt numpy
+pip install -r test/requirements.txt
 
 pytest model/                 # golden model, no simulator
 make -C test                  # cocotb suite (see Tests above)
 python -m model.measure_pfa   # re-run the frozen false-alarm measurement
 ```
 
-Toolchain: Python 3.11, cocotb 2.0.1, pytest 8.4.2, Icarus Verilog 12/13.
+Toolchain: Python 3.11, cocotb 2.0.1, pytest 8.4.2, numpy 2.4.6, Icarus Verilog 12/13.
 
 ## Status
 
-Specification, golden model, RTL and Phase 3 cocotb suite complete. Hardening passes
-with timing closed and all prechecks green. Shuttle deadline is 21 September 2026;
-silicon is expected in 2027.
+Phase 3 cocotb suite (T1–T9) is complete.
+
+Hardening numbers above are from the pre-Phase-3 tree; re-harden with the full
+testbench is still pending.
+
+Shuttle deadline is 21 September 2026; silicon is expected in 2027.
 
 ## License
 
